@@ -86,12 +86,98 @@ public:
     virtual void TargetPreRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
     virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
 };
+```
 
 ### Работа с подсистемой
 - Получите подсистему:
 
 ```cpp
 UTargetManagerSubsystem* TargetManager = GetWorld()->GetSubsystem<UTargetManagerSubsystem>();
+```
+
+**Пример: Добавление цели**
+```cpp
+FGameplayTagContainer Tags;
+Tags.AddTag(FGameplayTag::RequestGameplayTag("Target.Enemy"));
+FTargetID TargetID = TargetManager->AddTarget(this, Tags);
+```
+
+**Пример: Поиск цели**
+```cpp
+FVector Location = GetActorLocation();
+UObject* Nearest = TargetManager->FindNearestTargetByTagGroup(Location, Tags, ETagFilterMethod::HasAny);
+if (Nearest)
+{
+    UE_LOG(LogTemp, Log, TEXT("Найдена цель: %s"), *Nearest->GetName());
+}
+```
+# Список функций плагина TargetManager
+
+Ниже представлен список функций, которые могут быть частью плагина `TargetManager` в Unreal Engine. Каждая функция сопровождается описанием, параметрами и возвращаемым значением.
+
+---
+
+## Управление целями
+
+- **AddTarget**
+  - **Описание**: Добавляет новую цель в систему управления.
+  - **Параметры**:
+    - `UObject* TargetObject` — объект, который добавляется как цель.
+    - `FGameplayTagContainer Tags` — контейнер тегов, связанных с целью.
+  - **Возврат**: `bool` — возвращает `true`, если цель успешно добавлена.
+
+- **RemoveTarget**
+  - **Описание**: Удаляет цель из системы управления.
+  - **Параметры**:
+    - `UObject* TargetObject` — объект, который нужно удалить.
+  - **Возврат**: `bool` — возвращает `true`, если цель успешно удалена.
+
+---
+
+## Запросы целей
+
+- **FindTargetsByTag**
+  - **Описание**: Ищет все цели с указанным тегом.
+  - **Параметры**:
+    - `FGameplayTag Tag` — тег для поиска целей.
+  - **Возврат**: `TArray<UObject*>` — массив объектов, соответствующих тегу.
+
+- **GetNearestTarget**
+  - **Описание**: Находит ближайшую цель к заданной точке.
+  - **Параметры**:
+    - `FVector Location` — координаты точки для поиска.
+  - **Возврат**: `UObject*` — ближайшая цель или `nullptr`, если целей нет.
+
+---
+
+## Утилиты
+
+- **GetTargetInfo**
+  - **Описание**: Возвращает информацию о цели.
+  - **Параметры**:
+    - `UObject* TargetObject` — объект, для которого запрашивается информация.
+  - **Возврат**: `FTargetInfo` — структура с данными о цели.
+
+- **IsTargetValid**
+  - **Описание**: Проверяет, является ли объект действительной целью.
+  - **Параметры**:
+    - `UObject* TargetObject` — объект для проверки.
+  - **Возврат**: `bool` — `true`, если объект является целью.
+
+---
+
+## События
+
+- **OnTargetAdded**
+  - **Описание**: Событие, вызываемое при добавлении цели.
+  - **Параметры**:
+    - `UObject* TargetObject` — добавленная цель.
+    - `FGameplayTagContainer Tags` — теги цели.
+
+- **OnTargetRemoved**
+  - **Описание**: Событие, вызываемое при удалении цели.
+  - **Параметры**:
+    - `UObject* TargetObject` — удалённая цель.
 
 
 
