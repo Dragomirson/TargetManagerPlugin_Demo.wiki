@@ -1,3 +1,6 @@
+```markdown
+# Добро пожаловать в TargetManagerPlugin
+
 Добро пожаловать на вики-страницу плагина **TargetManagerPlugin**! Этот плагин для Unreal Engine предоставляет удобный и мощный способ управления объектами (целями) с использованием системы Gameplay Tags. Здесь вы найдете всё необходимое для работы с плагином: инструкции по установке, использованию в Blueprints и C++, а также полный список функций с их описаниями.
 
 ---
@@ -8,9 +11,9 @@
 
 ### Основные возможности
 - **Управление целями**: Добавление и удаление целей с привязкой Gameplay Tags.
-- **Быстрый поиск**: Нахождение ближайшей цели с фильтрацией по тегам.
+- **Быстрый поиск**: Нахождение ближайшей цели с фильтрацией по тегам (в том числе параллельно).
 - **Параллельность**: Оптимизация для многопоточной работы.
-- **События**: Поддержка хуков до и после операций.
+- **События**: Поддержка хуков до и после операций (добавление/удаление).
 - **Фильтрация**: Методы `HasAny`, `HasAll`, `HasAllExact` для точного выбора.
 
 Плагин подходит для систем ИИ, механик игрока или процедурной генерации.
@@ -27,6 +30,7 @@
    - В Unreal Engine откройте **Edit > Plugins**.
    - В разделе **Installed > Gameplay** найдите **TargetManagerPlugin** и включите его.
    - Перезапустите редактор.
+
 ---
 
 ## Использование в Blueprints
@@ -65,12 +69,86 @@
 
 ---
 
+## TargetInterface
+
+**ITargetInterface** — это интерфейс, который любой объект (актор или `UObject`), желающий быть «целью» в `TargetManagerSubsystem`, должен реализовать. Он обеспечивает методы для событий при добавлении/удалении, а также ключевую функцию для получения локации цели в игровом мире — `FVector GetTargetLocation() const;`
+
+### Сигнатура интерфейса
+
+````cpp
+UINTERFACE(MinimalAPI)
+class UTargetInterface : public UInterface
+{
+    GENERATED_BODY()
+};
+
+class TARGETMANAGERPLUGIN_API ITargetInterface
+{
+    GENERATED_BODY()
+
+public:
+    // Возвращает текущую позицию цели (используется при поиске ближайших целей).
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Target Manager")
+    FVector GetTargetLocation() const;
+    virtual FVector GetTargetLocation_Implementation() const { return FVector::ZeroVector; }
+
+    /**
+     * Called before adding the target to the manager.
+     * @param AddedBy The object initiating the addition.
+     * @param TagContainer The set of Gameplay Tags associated with the target.
+     * @return True by default to allow adding the target, false to cancel. In Blueprint, ensure to set Return Value to true if addition is allowed.
+     */
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Target Manager|Events")
+    bool TargetPreAdd(UObject* AddedBy, FGameplayTagContainer TagContainer) const;
+    virtual bool TargetPreAdd_Implementation(UObject* AddedBy, FGameplayTagContainer TagContainer) const { return true; }
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Target Manager|Events")
+    void TargetPostAdd(UObject* TargetObject, FGameplayTagContainer TagContainer);
+    virtual void TargetPostAdd_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) {}
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Target Manager|Events")
+    void TargetPreRemove(UObject* TargetObject, FGameplayTagContainer TagContainer);
+    virtual void TargetPreRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) {}
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Target Manager|Events")
+    void TargetPostRemove(UObject* TargetObject, FGameplayTagContainer TagContainer);
+    virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) {}
+};
+```
+
+#### Описание ключевых методов
+
+- **FVector GetTargetLocation() const**  
+  Позволяет **TargetManagerSubsystem** узнать координаты объекта для корректного определения ближайшей цели.  
+  По умолчанию возвращается `FVector::ZeroVector`, поэтому в вашем акторе (или `UObject`) лучше переопределить и вернуть фактическую позицию:
+  ```cpp
+  virtual FVector GetTargetLocation_Implementation() const override
+  {
+      return GetActorLocation();
+  }
+  ```
+
+- **bool TargetPreAdd(...)**  
+  Вызывается перед добавлением объекта в менеджер. Возврат `false` отменяет добавление.
+
+- **void TargetPostAdd(...)**  
+  Срабатывает сразу после добавления объекта. Можно добавить логику уведомлений или инициализации.
+
+- **void TargetPreRemove(...)**  
+  Вызывается перед удалением объекта. Полезно для освобождения ресурсов или остановки AI.
+
+- **void TargetPostRemove(...)**  
+  Вызывается после удаления объекта. Удобно для пост-обработки (например, уведомлений).
+
+---
+
 ## Использование в C++
 
 Для работы с плагином в C++:
 
 ### Реализация интерфейса
 - Создайте класс, реализующий `ITargetInterface`:
+
 ```cpp
 #include "TargetInterface.h"
 
@@ -78,11 +156,31 @@ class AMyTargetActor : public AActor, public ITargetInterface
 {
     GENERATED_BODY()
 public:
-    virtual FVector GetTargetLocation_Implementation() const override { return GetActorLocation(); }
-    virtual bool TargetPreAdd_Implementation(UObject* AddedBy, FGameplayTagContainer TagContainer) const override { return true; }
-    virtual void TargetPostAdd_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
-    virtual void TargetPreRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
-    virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
+    virtual FVector GetTargetLocation_Implementation() const override
+    {
+        return GetActorLocation();
+    }
+
+    virtual bool TargetPreAdd_Implementation(UObject* AddedBy, FGameplayTagContainer TagContainer) const override
+    {
+        // Допустим, всегда разрешаем добавление
+        return true;
+    }
+
+    virtual void TargetPostAdd_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override
+    {
+        // Логика после добавления цели
+    }
+
+    virtual void TargetPreRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override
+    {
+        // Действия перед удалением
+    }
+
+    virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override
+    {
+        // Действия после удаления
+    }
 };
 ```
 
@@ -94,13 +192,16 @@ UTargetManagerSubsystem* TargetManager = GetWorld()->GetSubsystem<UTargetManager
 ```
 
 **Пример: Добавление цели**
+
 ```cpp
 FGameplayTagContainer Tags;
 Tags.AddTag(FGameplayTag::RequestGameplayTag("Target.Enemy"));
+
 FTargetID TargetID = TargetManager->AddTarget(this, Tags);
 ```
 
-**Пример: Поиск цели**
+**Пример: Поиск ближайшей цели**
+
 ```cpp
 FVector Location = GetActorLocation();
 UObject* Nearest = TargetManager->FindNearestTargetByTagGroup(Location, Tags, ETagFilterMethod::HasAny);
@@ -109,14 +210,17 @@ if (Nearest)
     UE_LOG(LogTemp, Log, TEXT("Найдена цель: %s"), *Nearest->GetName());
 }
 ```
+
+---
+
 # Список функций плагина TargetManager
 
 ## Функция `AddTarget(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 FTargetID AddTarget(UObject* TargetObject, FGameplayTagContainer TagContainer, UObject* AddedBy = nullptr);
-\\\
+```
 
 - **Что делает**  
   Регистрирует новый объект (`TargetObject`) в системе как «цель» и присваивает ему контейнер тегов (`TagContainer`). При необходимости передаётся `AddedBy` — тот, кто «добавил» цель (может пригодиться для логики внутри самого `TargetObject`).
@@ -142,10 +246,10 @@ FTargetID AddTarget(UObject* TargetObject, FGameplayTagContainer TagContainer, U
 
 ## Функция `RemoveTarget(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void RemoveTarget(FTargetID TargetID);
-\\\
+```
 
 - **Что делает**  
   Удаляет цель с указанным `TargetID` из менеджера.
@@ -167,10 +271,10 @@ void RemoveTarget(FTargetID TargetID);
 
 ## Функция `RemoveTargetsByTagGroup(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void RemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
-\\\
+```
 
 - **Что делает**  
   Удаляет все объекты, чьи теги удовлетворяют заданному набору тегов (с учётом метода фильтрации).
@@ -196,10 +300,10 @@ void RemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMetho
 
 ## Функция `ParallelRemoveTargetsByTagGroup(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void ParallelRemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
-\\\
+```
 
 - **Что делает**  
   То же самое, что и `RemoveTargetsByTagGroup`, но операция частично параллелится, что может ускорить процесс при большом числе целей.
@@ -220,10 +324,10 @@ void ParallelRemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFil
 
 ## Функция `FindNearestTargetByTagGroup(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
 UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
-\\\
+```
 
 - **Что делает**  
   Ищет ближайший объект, который удовлетворяет набору тегов (с учётом `FilterMethod`).
@@ -231,7 +335,7 @@ UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer Tag
 - **Как работает**  
   1. Итерация по `TargetMap`.  
   2. Для каждого `TargetInfo` проверяет соответствие тегов.  
-  3. Если объект реализует `UTargetInterface`, у него вызывается `GetTargetLocation(...)`.  
+  3. Если объект реализует `ITargetInterface`, у него вызывается `GetTargetLocation(...)`.  
   4. Сравнивается дистанция между `Location` и позицией найденной цели.  
   5. Сохраняется объект с минимальной дистанцией.  
   6. Если ничего не найдено, выводится предупреждение в лог.  
@@ -249,10 +353,10 @@ UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer Tag
 
 ## Функция `ParallelFindNearestTargetByTagGroup(...)`
 
-\\\cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
 UObject* ParallelFindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
-\\\
+```
 
 - **Что делает**  
   Аналогично `FindNearestTargetByTagGroup`, но поиск разделяется на несколько задач (Chunk'и), которые обрабатываются параллельно, чтобы ускорить поиск среди большого количества целей.
@@ -275,10 +379,11 @@ UObject* ParallelFindNearestTargetByTagGroup(FVector Location, FGameplayTagConta
 ---
 
 ## Итоги
+
 **UTargetManagerSubsystem** — это мощная сабсистема для управления объектами-целями в Unreal Engine. Она гибкая и позволяет:
 - Легко **добавлять** и **удалять** цели.
 - Искать ближайшие объекты по заданным тегам.
 - Выполнять часть операций **параллельно**, что особенно круто при большом количестве целей.
 
-Если твой проект использует теги GameplayTags и у тебя есть объекты, которые нужно часто фильтровать и искать (например, NPC, Collectibles, враги, союзники, etc.), то эта сабсистема отлично встраивается в игровой процесс и улучшает производительность благодаря параллельным операциям.
+Если твой проект использует теги GameplayTags и у тебя есть объекты, которые нужно часто фильтровать и искать (например, NPC, Collectibles, враги, союзники, etc.), то эта сабсистема отлично встраивается в игровой процесс и повышает производительность благодаря параллельным операциям.
 ``` 
