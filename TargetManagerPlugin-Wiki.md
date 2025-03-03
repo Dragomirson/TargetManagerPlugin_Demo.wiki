@@ -87,4 +87,11 @@ public:
     virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) override {}
 };
 
+### Работа с подсистемой
+- Получите подсистему:
+
+```cpp
+UTargetManagerSubsystem* TargetManager = GetWorld()->GetSubsystem<UTargetManagerSubsystem>();
+
+
 
