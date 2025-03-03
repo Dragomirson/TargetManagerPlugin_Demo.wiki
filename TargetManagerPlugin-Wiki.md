@@ -46,8 +46,7 @@
   - `TargetPostRemove`: После удаления.
 
 ### Доступ к подсистеме
-- Используйте узел **Get World Subsystem**.
-- Выберите `TargetManagerSubsystem` из выпадающего меню.
+- Используйте узел **Get Target Manager Subsystem** из выпадающего меню.
 
 ### Примеры
 #### Добавление цели
