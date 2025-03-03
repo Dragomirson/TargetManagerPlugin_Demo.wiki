@@ -22,17 +22,13 @@
 ## Установка
 
 1. **Скачивание**:
-   - Загрузите плагин с [GitHub](https://github.com/your-repo/TargetManagerPlugin) или Fab.
+   - Загрузите плагин с Fab.
    - Поместите папку `TargetManagerPlugin` в директорию `Plugins` вашего проекта.
 
 2. **Активация**:
    - В Unreal Engine откройте **Edit > Plugins**.
    - В разделе **Installed > Gameplay** найдите **TargetManagerPlugin** и включите его.
    - Перезапустите редактор.
-
-3. **Зависимости**:
-   - Убедитесь, что модуль `GameplayTags` добавлен в ваш проект.
-
 ---
 
 ## Использование в Blueprints
