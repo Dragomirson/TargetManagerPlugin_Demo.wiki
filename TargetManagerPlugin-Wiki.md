@@ -71,11 +71,6 @@
 
 Для работы с плагином в C++:
 
-### Подключение модуля
-- В файле `.Build.cs` добавьте:
-```csharp
-PublicDependencyModuleNames.AddRange(new string[] { "TargetManagerPlugin" });
-
 ### Реализация интерфейса
 - Создайте класс, реализующий `ITargetInterface`:
 ```cpp
