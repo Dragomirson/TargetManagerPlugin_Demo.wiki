@@ -1,5 +1,3 @@
-# TargetManagerPlugin Wiki
-
 Добро пожаловать на вики-страницу плагина **TargetManagerPlugin**! Этот плагин для Unreal Engine предоставляет удобный и мощный способ управления объектами (целями) с использованием системы Gameplay Tags. Здесь вы найдете всё необходимое для работы с плагином: инструкции по установке, использованию в Blueprints и C++, а также полный список функций с их описаниями.
 
 ---
@@ -113,71 +111,174 @@ if (Nearest)
 ```
 # Список функций плагина TargetManager
 
-Ниже представлен список функций, которые могут быть частью плагина `TargetManager` в Unreal Engine. Каждая функция сопровождается описанием, параметрами и возвращаемым значением.
+## Функция `AddTarget(...)`
+
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
+FTargetID AddTarget(UObject* TargetObject, FGameplayTagContainer TagContainer, UObject* AddedBy = nullptr);
+\\\
+
+- **Что делает**  
+  Регистрирует новый объект (`TargetObject`) в системе как «цель» и присваивает ему контейнер тегов (`TagContainer`). При необходимости передаётся `AddedBy` — тот, кто «добавил» цель (может пригодиться для логики внутри самого `TargetObject`).
+
+- **Как работает**  
+  1. Проверяет валидность `TargetObject`.  
+  2. Если объект реализует интерфейс `UTargetInterface`, вызывается метод `TargetPreAdd`, который может отменить добавление.  
+  3. Создаёт уникальный идентификатор (`UniqueID`) на основе `TargetObject->GetUniqueID()`.  
+  4. Если такой объект уже есть в `TargetMap`, возвращается существующий `FTargetID`.  
+  5. Иначе, объект добавляется в карту `TargetMap`.  
+  6. Вызывается `TargetPostAdd` при наличии `UTargetInterface`.  
+  7. Возвращает `FTargetID`.
+
+- **Параметры**  
+  - `UObject* TargetObject` — объект, который мы хотим поместить под управление.  
+  - `FGameplayTagContainer TagContainer` — набор тегов.  
+  - `UObject* AddedBy` — (необязательно) кто добавил цель.
+
+- **Возвращаемое значение**  
+  - `FTargetID` — уникальный идентификатор созданной (или уже существующей) цели.
 
 ---
 
-## Управление целями
+## Функция `RemoveTarget(...)`
 
-- **AddTarget**
-  - **Описание**: Добавляет новую цель в систему управления.
-  - **Параметры**:
-    - `UObject* TargetObject` — объект, который добавляется как цель.
-    - `FGameplayTagContainer Tags` — контейнер тегов, связанных с целью.
-  - **Возврат**: `bool` — возвращает `true`, если цель успешно добавлена.
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
+void RemoveTarget(FTargetID TargetID);
+\\\
 
-- **RemoveTarget**
-  - **Описание**: Удаляет цель из системы управления.
-  - **Параметры**:
-    - `UObject* TargetObject` — объект, который нужно удалить.
-  - **Возврат**: `bool` — возвращает `true`, если цель успешно удалена.
+- **Что делает**  
+  Удаляет цель с указанным `TargetID` из менеджера.
 
----
+- **Как работает**  
+  1. Определяет, есть ли в `TargetMap` запись с таким `TargetID`.  
+  2. Если нет, выводит предупреждение и ничего не делает.  
+  3. Если есть, вызывает `TargetPreRemove` (через `UTargetInterface`) у объекта, если он реализует этот интерфейс.  
+  4. Удаляет запись из `TargetMap`.  
+  5. Вызывает `TargetPostRemove` (через `UTargetInterface`) у объекта.  
 
-## Запросы целей
+- **Параметры**  
+  - `FTargetID TargetID` — идентификатор объекта, который требуется убрать.
 
-- **FindTargetsByTag**
-  - **Описание**: Ищет все цели с указанным тегом.
-  - **Параметры**:
-    - `FGameplayTag Tag` — тег для поиска целей.
-  - **Возврат**: `TArray<UObject*>` — массив объектов, соответствующих тегу.
-
-- **GetNearestTarget**
-  - **Описание**: Находит ближайшую цель к заданной точке.
-  - **Параметры**:
-    - `FVector Location` — координаты точки для поиска.
-  - **Возврат**: `UObject*` — ближайшая цель или `nullptr`, если целей нет.
+- **Возвращаемое значение**  
+  - Отсутствует (функция `void`).
 
 ---
 
-## Утилиты
+## Функция `RemoveTargetsByTagGroup(...)`
 
-- **GetTargetInfo**
-  - **Описание**: Возвращает информацию о цели.
-  - **Параметры**:
-    - `UObject* TargetObject` — объект, для которого запрашивается информация.
-  - **Возврат**: `FTargetInfo` — структура с данными о цели.
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
+void RemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+\\\
 
-- **IsTargetValid**
-  - **Описание**: Проверяет, является ли объект действительной целью.
-  - **Параметры**:
-    - `UObject* TargetObject` — объект для проверки.
-  - **Возврат**: `bool` — `true`, если объект является целью.
+- **Что делает**  
+  Удаляет все объекты, чьи теги удовлетворяют заданному набору тегов (с учётом метода фильтрации).
+
+- **Как работает**  
+  1. Итерация по всей `TargetMap`.  
+  2. Для каждого `TargetInfo` проверяется, удовлетворяют ли теги `TagContainer` условиям `FilterMethod`:  
+     - `HasAny` — объект имеет хотя бы один тег из `TagContainer`.  
+     - `HasAll` — объект имеет все теги из `TagContainer`.  
+     - `HasAllExact` — объект имеет ровно тот же набор тегов (без лишних).  
+  3. Если условие выполняется, вызывается `TargetPreRemove` (через интерфейс, если есть).  
+  4. Удаление всех подходящих ключей (`KeysToRemove`) из `TargetMap`.  
+  5. После удаления вызывается `TargetPostRemove`.  
+
+- **Параметры**  
+  - `FGameplayTagContainer TagContainer` — набор тегов для фильтрации.  
+  - `ETagFilterMethod FilterMethod` — метод проверки тегов (по умолчанию `HasAny`).
+
+- **Возвращаемое значение**  
+  - Отсутствует (функция `void`).
 
 ---
 
-## События
+## Функция `ParallelRemoveTargetsByTagGroup(...)`
 
-- **OnTargetAdded**
-  - **Описание**: Событие, вызываемое при добавлении цели.
-  - **Параметры**:
-    - `UObject* TargetObject` — добавленная цель.
-    - `FGameplayTagContainer Tags` — теги цели.
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
+void ParallelRemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+\\\
 
-- **OnTargetRemoved**
-  - **Описание**: Событие, вызываемое при удалении цели.
-  - **Параметры**:
-    - `UObject* TargetObject` — удалённая цель.
+- **Что делает**  
+  То же самое, что и `RemoveTargetsByTagGroup`, но операция частично параллелится, что может ускорить процесс при большом числе целей.
 
+- **Как работает**  
+  1. Сначала мы собираем список всех ключей, удовлетворяющих условиям фильтра. При этом вызываем `TargetPreRemove` по мере нахождения таких целей.  
+  2. Затем с помощью `ParallelFor` удаляем все эти ключи, вызывая `TargetPostRemove`.  
+  3. Параллельное удаление может дать выигрыш в производительности, когда объектов много и проверка фильтра достаточно ресурсоёмка.  
 
+- **Параметры**  
+  - `FGameplayTagContainer TagContainer` — теги для фильтрации.  
+  - `ETagFilterMethod FilterMethod` — метод проверки.  
 
+- **Возвращаемое значение**  
+  - Отсутствует (функция `void`).
+
+---
+
+## Функция `FindNearestTargetByTagGroup(...)`
+
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
+UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+\\\
+
+- **Что делает**  
+  Ищет ближайший объект, который удовлетворяет набору тегов (с учётом `FilterMethod`).
+
+- **Как работает**  
+  1. Итерация по `TargetMap`.  
+  2. Для каждого `TargetInfo` проверяет соответствие тегов.  
+  3. Если объект реализует `UTargetInterface`, у него вызывается `GetTargetLocation(...)`.  
+  4. Сравнивается дистанция между `Location` и позицией найденной цели.  
+  5. Сохраняется объект с минимальной дистанцией.  
+  6. Если ничего не найдено, выводится предупреждение в лог.  
+  7. Возвращает самую близкую цель или `nullptr`, если нет подходящих.  
+
+- **Параметры**  
+  - `FVector Location` — точка, от которой идёт поиск ближайшей цели.  
+  - `FGameplayTagContainer TagContainer` — набор тегов для фильтрации.  
+  - `ETagFilterMethod FilterMethod` — метод проверки тегов.  
+
+- **Возвращаемое значение**  
+  - `UObject*` — ближайший валидный объект-цель или `nullptr`, если ничего не найдено.
+
+---
+
+## Функция `ParallelFindNearestTargetByTagGroup(...)`
+
+\\\cpp
+UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
+UObject* ParallelFindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+\\\
+
+- **Что делает**  
+  Аналогично `FindNearestTargetByTagGroup`, но поиск разделяется на несколько задач (Chunk'и), которые обрабатываются параллельно, чтобы ускорить поиск среди большого количества целей.
+
+- **Как работает**  
+  1. Собирается массив всех пар (Key, FTargetInfo) из `TargetMap`.  
+  2. Делится этот массив на куски (количество кусков примерно равно количеству доступных ядер — 1).  
+  3. Каждый кусок обрабатывается в параллельном потоке: внутри каждого ищется ближайшая цель для данного куска.  
+  4. Собираются результаты всех потоков, и выбирается та, у которой минимальная дистанция.  
+  5. Возвращается ближайшая цель или `nullptr`, если ничего не найдено.  
+
+- **Параметры**  
+  - `FVector Location` — точка, от которой меряется расстояние.  
+  - `FGameplayTagContainer TagContainer` — набор тегов для фильтрации.  
+  - `ETagFilterMethod FilterMethod` — метод проверки (по умолчанию `HasAny`).  
+
+- **Возвращаемое значение**  
+  - `UObject*` — ближайший объект-цель или `nullptr`, если подходящих нет.
+
+---
+
+## Итоги
+**UTargetManagerSubsystem** — это мощная сабсистема для управления объектами-целями в Unreal Engine. Она гибкая и позволяет:
+- Легко **добавлять** и **удалять** цели.
+- Искать ближайшие объекты по заданным тегам.
+- Выполнять часть операций **параллельно**, что особенно круто при большом количестве целей.
+
+Если твой проект использует теги GameplayTags и у тебя есть объекты, которые нужно часто фильтровать и искать (например, NPC, Collectibles, враги, союзники, etc.), то эта сабсистема отлично встраивается в игровой процесс и улучшает производительность благодаря параллельным операциям.
+``` 
