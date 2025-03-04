@@ -356,7 +356,7 @@ UObject* ParallelFindNearestTargetByTagGroup(FVector Location, FGameplayTagConta
 
 ---
 
-## Summary
+# Summary
 
 **UTargetManagerSubsystem** is a powerful subsystem for managing target objects in Unreal Engine. It’s flexible and allows you to:
 - Easily **add** and **remove** targets
