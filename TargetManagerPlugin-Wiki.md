@@ -74,7 +74,7 @@ To use this plugin in Blueprints, follow these steps:
 
 ### Interface Signature
 
-cpp
+```cpp
 UINTERFACE(MinimalAPI)
 class UTargetInterface : public UInterface
 {
@@ -113,19 +113,19 @@ public:
     void TargetPostRemove(UObject* TargetObject, FGameplayTagContainer TagContainer);
     virtual void TargetPostRemove_Implementation(UObject* TargetObject, FGameplayTagContainer TagContainer) {}
 };
+```
 
-
-#### Описание ключевых методов
+#### Description of key methods
 
 - **FVector GetTargetLocation() const**  
   Allows **TargetManagerSubsystem** to get the object’s coordinates for correctly determining the nearest target.  
   By default, it returns `FVector::ZeroVector`, so in your actor (or `UObject`), it’s best to override and return the actual position:
-cpp
+```cpp
   virtual FVector GetTargetLocation_Implementation() const override
   {
       return GetActorLocation();
   }
-  
+```
 - **bool TargetPreAdd(...)**  
   Called before adding the object to the manager. Returning false cancels the addition.
 
@@ -146,7 +146,7 @@ To work with the plugin in C++:
 
 ### Implementing the Interface
 - Create a class that implements `ITargetInterface`:
-cpp
+```cpp
 #include "TargetInterface.h"
 
 class AMyTargetActor : public AActor, public ITargetInterface
@@ -179,32 +179,37 @@ public:
         // Actions after removal
     }
 };
+```
 ### Working with the Subsystem
 - Obtain the subsystem:
-cpp
+```cpp
 UTargetManagerSubsystem* TargetManager = GetWorld()->GetSubsystem<UTargetManagerSubsystem>();
+```
 **Example: Adding a Target**
-cpp
+```cpp
 FGameplayTagContainer Tags;
 Tags.AddTag(FGameplayTag::RequestGameplayTag("Target.Enemy"));
 
 FTargetID TargetID = TargetManager->AddTarget(this, Tags);
+```
 **Example: Finding the Nearest Target**
-cpp
+```cpp
 FVector Location = GetActorLocation();
 UObject* Nearest = TargetManager->FindNearestTargetByTagGroup(Location, Tags, ETagFilterMethod::HasAny);
 if (Nearest)
 {
     UE_LOG(LogTemp, Log, TEXT("Found target: %s"), *Nearest->GetName());
 }
+```
 ---
 
 # TargetManager Plugin Function List
 
 ## Function `AddTarget(...)`
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 FTargetID AddTarget(UObject* TargetObject, FGameplayTagContainer TagContainer, UObject* AddedBy = nullptr);
+```
 - **What It Does**  
   Registers a new object  (`TargetObject`) in the system as a “target” and assigns it a tag container (`TagContainer`). Optionally, `AddedBy` can be provided — the one who “added” the target (which can be useful for logic within the `TargetObject`itself)..
 
@@ -228,9 +233,10 @@ FTargetID AddTarget(UObject* TargetObject, FGameplayTagContainer TagContainer, U
 ---
 
 ## `RemoveTarget(...)` Function
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void RemoveTarget(FTargetID TargetID);
+```
 - **What It Does**  
   Removes the target with the specified `TargetID` from the manager.
 
@@ -250,9 +256,10 @@ void RemoveTarget(FTargetID TargetID);
 ---
 
 ## `RemoveTargetsByTagGroup(...)` Function
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void RemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+```
 - **What It Does**  
   Removes all objects whose tags satisfy the specified set of tags (taking the filtering method into account).
 
@@ -276,9 +283,10 @@ void RemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMetho
 ---
 
 ## `ParallelRemoveTargetsByTagGroup(...)` Function
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Management")
 void ParallelRemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+```
 - **What It Does**  
   Performs the same action as `RemoveTargetsByTagGroup`, but partially parallelizes the operation, which can speed things up when dealing with a large number of targets.
 
@@ -297,9 +305,10 @@ void ParallelRemoveTargetsByTagGroup(FGameplayTagContainer TagContainer, ETagFil
 ---
 
 ## `FindNearestTargetByTagGroup(...)` Function
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
 UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+```
 - **What It Does**  
   Searches for the nearest object that meets the specified set of tags (according to `FilterMethod`).
 
@@ -323,9 +332,10 @@ UObject* FindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer Tag
 ---
 
 ## `ParallelFindNearestTargetByTagGroup(...)` Function
-cpp
+```cpp
 UFUNCTION(BlueprintCallable, Category = "Target Manager|Query")
 UObject* ParallelFindNearestTargetByTagGroup(FVector Location, FGameplayTagContainer TagContainer, ETagFilterMethod FilterMethod = ETagFilterMethod::HasAny);
+```
 - **What It Does**  
   Similar to `FindNearestTargetByTagGroup`, but the search is split into several tasks (chunks) that run in parallel, speeding up the process when you have a large number of targets.
 
